@@ -1,0 +1,7 @@
+{
+    "name": "Konzit.GameSystem.PlayModeTests",
+    "rootNamespace": "Konzit.GameSystem.Tests",
+    "references": ["Konzit.GameSystem"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

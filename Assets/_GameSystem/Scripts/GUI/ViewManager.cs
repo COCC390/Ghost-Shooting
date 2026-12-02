@@ -9,6 +9,7 @@ namespace Konzit.GameSystem
     {
         private Dictionary<Type, BaseView> _viewCaches;
         private BaseView _currentView;
+        private int _requestVersion;
 
         public void Initialize()
         {
@@ -44,33 +45,30 @@ namespace Konzit.GameSystem
                 var viewInstant = GameObject.Instantiate(view, this.transform);
                 viewInstant.Initialize();
                 view.gameObject.SetActive(true);
-                StartCoroutine(ShowInternal(viewInstant));
                 _viewCaches.Add(viewType, viewInstant);
+                StartCoroutine(ShowInternal(viewInstant));
             }
         }
 
         protected override IEnumerator ShowInternal(BaseGUIElement guiElement)
         {
-            if (_currentView != null)
-            {
-                _currentView.OnHide();
-                if (_currentView.HideAnimation != null)
-                {
-                    _currentView.HideAnimation.PlayAnimation();
-                    yield return new WaitUntil(() => _currentView.HideAnimation.AnimationCompleted);
-                }
-                _currentView.gameObject.SetActive(false);
-                _currentView.OnHidden();
-            }
-
+            if (_currentView == guiElement) yield break;
+            var requestVersion = ++_requestVersion;
+            var hidingView = _currentView;
             _currentView = (BaseView)guiElement;
+            if (hidingView != null) StartCoroutine(HideInternal(hidingView));
+            // Lifecycle callbacks may have requested another view while Hide started.
+            if (requestVersion != _requestVersion) yield break;
             yield return base.ShowInternal(guiElement);
         }
 
         public void Hide()
         {
             if (_currentView == null) return;
-            StartCoroutine(HideInternal(_currentView));
+            ++_requestVersion;
+            var hidingView = _currentView;
+            _currentView = null;
+            StartCoroutine(HideInternal(hidingView));
         }
     }
 }

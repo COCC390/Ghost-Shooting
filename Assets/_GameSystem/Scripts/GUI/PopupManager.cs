@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections;
 using UnityEngine;
 
 namespace Konzit.GameSystem
@@ -11,15 +10,13 @@ namespace Konzit.GameSystem
         private readonly HashSet<BaseGUIElement> _visiblePopups = new();
         public bool HasVisiblePopups => _visiblePopups.Count > 0;
         public event Action VisibilityChanged;
-        protected override IEnumerator ShowInternal(BaseGUIElement popup)
+        protected override void OnTransitionStarted(BaseGUIElement popup, bool showing)
         {
-            if (_visiblePopups.Add(popup)) VisibilityChanged?.Invoke();
-            yield return base.ShowInternal(popup);
+            if (showing && _visiblePopups.Add(popup)) VisibilityChanged?.Invoke();
         }
-        protected override IEnumerator HideInternal(BaseGUIElement popup)
+        protected override void OnTransitionCompleted(BaseGUIElement popup, bool showing)
         {
-            yield return base.HideInternal(popup);
-            if (_visiblePopups.Remove(popup)) VisibilityChanged?.Invoke();
+            if (!showing && _visiblePopups.Remove(popup)) VisibilityChanged?.Invoke();
         }
         private void OnDisable() { _visiblePopups.Clear(); VisibilityChanged?.Invoke(); }
         private void OnEnable()
@@ -51,7 +48,6 @@ namespace Konzit.GameSystem
             if (_popupCaches.ContainsKey(popupType))
             {
                 var popup = _popupCaches[popupType];
-                popup.HideAction += Hide<T>;
                 StartCoroutine(ShowInternal(popup));
             }
             else
@@ -67,10 +63,9 @@ namespace Konzit.GameSystem
                 var popupInstant = GameObject.Instantiate(popup, this.transform);
                 popupInstant.Initialize();
                 popup.gameObject.SetActive(true);
-                StartCoroutine(ShowInternal(popupInstant));
                 popupInstant.HideAction += Hide<T>;
-
                 _popupCaches.Add(popupType, popupInstant);
+                StartCoroutine(ShowInternal(popupInstant));
             }
         }
 
@@ -80,7 +75,6 @@ namespace Konzit.GameSystem
             if (_popupCaches.ContainsKey(popupType))
             {
                 var popup = _popupCaches[popupType];
-                popup.HideAction -= Hide<T>;
                 StartCoroutine(HideInternal(popup));
             }
         }

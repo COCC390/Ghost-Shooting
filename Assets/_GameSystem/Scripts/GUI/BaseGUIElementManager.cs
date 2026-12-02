@@ -9,26 +9,57 @@ namespace Konzit.GameSystem
 
         protected virtual IEnumerator ShowInternal(BaseGUIElement guiElement)
         {
-            guiElement.OnShow();
-            guiElement.gameObject.SetActive(true);
-            if (guiElement.ShowAnimation != null)
-            {
-                guiElement.ShowAnimation.PlayAnimation();
-                yield return new WaitUntil(() => guiElement.ShowAnimation.AnimationCompleted);
-            }
-            guiElement.OnShown();
+            return TransitionInternal(guiElement, true);
         }
 
         protected virtual IEnumerator HideInternal(BaseGUIElement guiElement)
         {
-            guiElement.OnHide();
-            if (guiElement.HideAnimation != null)
+            return TransitionInternal(guiElement, false);
+        }
+
+        private IEnumerator TransitionInternal(BaseGUIElement guiElement, bool showing)
+        {
+            if (guiElement == null || !guiElement.TryBeginTransition(showing, out var version))
+                yield break;
+
+            if (!guiElement.IsCurrentTransition(version)) yield break;
+            OnTransitionStarted(guiElement, showing);
+            if (!guiElement.IsCurrentTransition(version)) yield break;
+
+            if (showing) guiElement.OnShow();
+            else guiElement.OnHide();
+            if (!guiElement.IsCurrentTransition(version)) yield break;
+
+            if (showing) guiElement.gameObject.SetActive(true);
+            if (!guiElement.IsCurrentTransition(version)) yield break;
+
+            var animation = showing ? guiElement.ShowAnimation : guiElement.HideAnimation;
+            if (animation != null)
             {
-                guiElement.HideAnimation.PlayAnimation();
-                yield return new WaitUntil(() => guiElement.HideAnimation.AnimationCompleted);
+                guiElement.PlayTransitionAnimation(animation);
+                yield return new WaitUntil(() => !guiElement.IsCurrentTransition(version)
+                    || animation == null || animation.AnimationCompleted);
             }
-            guiElement.gameObject.SetActive(false);
-            guiElement.OnHidden();
+            // Stopping an animation alone does not cancel its waiting transition.
+            if (!guiElement.IsCurrentTransition(version)) yield break;
+
+            if (!showing) guiElement.gameObject.SetActive(false);
+            if (!guiElement.IsCurrentTransition(version)) yield break;
+
+            guiElement.CompleteTransition(showing);
+            OnTransitionCompleted(guiElement, showing);
+            if (!guiElement.IsCurrentTransition(version)) yield break;
+
+            if (showing) guiElement.OnShown();
+            else guiElement.OnHidden();
+        }
+
+        protected virtual void OnTransitionStarted(BaseGUIElement guiElement, bool showing)
+        {
+        }
+
+        protected virtual void OnTransitionCompleted(BaseGUIElement guiElement, bool showing)
+        {
         }
     }
 }

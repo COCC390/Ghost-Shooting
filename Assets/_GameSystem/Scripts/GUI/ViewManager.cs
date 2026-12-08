@@ -25,32 +25,38 @@ namespace Konzit.GameSystem
 
         public void Show<T>() where T : IGUIElement
         {
-            var viewType = typeof(T);
-
-            if (_viewCaches.ContainsKey(viewType))
-            {
-                var view = _viewCaches[viewType];
+            var view = GetOrCreate<T>();
+            if (view != null)
                 StartCoroutine(ShowInternal(view));
-            }
-            else
-            {
-                var view = (BaseView)viewStored.GetGUIElement<T>();
-                if (view == null)
-                {
-                    Debug.Log($"Can't find view with type {viewType}");
-                    return;
-                }
-
-                view.gameObject.SetActive(false);
-                var viewInstant = GameObject.Instantiate(view, this.transform);
-                viewInstant.Initialize();
-                view.gameObject.SetActive(true);
-                _viewCaches.Add(viewType, viewInstant);
-                StartCoroutine(ShowInternal(viewInstant));
-            }
         }
 
-        protected override IEnumerator ShowInternal(BaseGUIElement guiElement)
+        public void Show<TView, TData>(TData data) where TView : BaseViewWithData<TData>
+        {
+            var view = (TView)GetOrCreate<TView>();
+            if (view != null)
+                StartCoroutine(ShowInternal(view, () => view.BindData(data)));
+        }
+
+        private BaseView GetOrCreate<T>() where T : IGUIElement
+        {
+            var viewType = typeof(T);
+            if (_viewCaches.TryGetValue(viewType, out var cached))
+                return cached;
+
+            var template = (BaseView)viewStored.GetGUIElement<T>();
+            if (template == null)
+            {
+                Debug.Log($"Can't find view with type {viewType}");
+                return null;
+            }
+
+            var view = InstantiateInactive(template);
+            view.Initialize();
+            _viewCaches.Add(viewType, view);
+            return view;
+        }
+
+        protected override IEnumerator ShowInternal(BaseGUIElement guiElement, Action bindData)
         {
             if (_currentView == guiElement) yield break;
             var requestVersion = ++_requestVersion;
@@ -59,7 +65,13 @@ namespace Konzit.GameSystem
             if (hidingView != null) StartCoroutine(HideInternal(hidingView));
             // Lifecycle callbacks may have requested another view while Hide started.
             if (requestVersion != _requestVersion) yield break;
-            yield return base.ShowInternal(guiElement);
+            yield return base.ShowInternal(guiElement, bindData);
+        }
+
+        public void Hide<T>() where T : IGUIElement
+        {
+            if (_currentView != null && _currentView.GetType() == typeof(T))
+                Hide();
         }
 
         public void Hide()

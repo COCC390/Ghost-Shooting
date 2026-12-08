@@ -29,7 +29,8 @@ namespace Konzit.GameSystem
 
         public void Initialize()
         {
-            _popupCaches = new Dictionary<Type, BasePopup>();
+            if (_popupCaches == null)
+                _popupCaches = new Dictionary<Type, BasePopup>();
         }
 
         public BasePopup Get<T>()
@@ -43,30 +44,36 @@ namespace Konzit.GameSystem
 
         public void Show<T>() where T : IGUIElement
         {
-            var popupType = typeof(T);
-
-            if (_popupCaches.ContainsKey(popupType))
-            {
-                var popup = _popupCaches[popupType];
+            var popup = GetOrCreate<T>();
+            if (popup != null)
                 StartCoroutine(ShowInternal(popup));
-            }
-            else
-            {
-                var popup = (BasePopup)viewStored.GetGUIElement<T>();
-                if (popup == null)
-                {
-                    Debug.Log($"Can't find view with type {popupType}");
-                    return;
-                }
+        }
 
-                popup.gameObject.SetActive(false);
-                var popupInstant = GameObject.Instantiate(popup, this.transform);
-                popupInstant.Initialize();
-                popup.gameObject.SetActive(true);
-                popupInstant.HideAction += Hide<T>;
-                _popupCaches.Add(popupType, popupInstant);
-                StartCoroutine(ShowInternal(popupInstant));
+        public void Show<TPopup, TData>(TData data) where TPopup : BasePopupWithData<TData>
+        {
+            var popup = (TPopup)GetOrCreate<TPopup>();
+            if (popup != null)
+                StartCoroutine(ShowInternal(popup, () => popup.BindData(data)));
+        }
+
+        private BasePopup GetOrCreate<T>() where T : IGUIElement
+        {
+            var popupType = typeof(T);
+            if (_popupCaches.TryGetValue(popupType, out var cached) && cached != null)
+                return cached;
+
+            var template = (BasePopup)viewStored.GetGUIElement<T>();
+            if (template == null)
+            {
+                Debug.Log($"Can't find popup with type {popupType}");
+                return null;
             }
+
+            var popup = InstantiateInactive(template);
+            popup.Initialize();
+            popup.HideAction += Hide<T>;
+            _popupCaches[popupType] = popup;
+            return popup;
         }
 
         public void Hide<T>() where T : IGUIElement

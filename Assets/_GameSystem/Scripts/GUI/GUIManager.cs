@@ -46,12 +46,22 @@ namespace Konzit.GameSystem
             }
         }
 
+        public void ShowView<TView, TData>(TData data) where TView : BaseViewWithData<TData>
+        {
+            _viewManager.Show<TView, TData>(data);
+        }
+
+        public void ShowPopup<TPopup, TData>(TData data) where TPopup : BasePopupWithData<TData>
+        {
+            _popupManager.Show<TPopup, TData>(data);
+        }
+
         public void Hide<T>(GUIElementType elementType) where T : IGUIElement
         {
             switch (elementType)
             {
                 case GUIElementType.View:
-                    _viewManager.Hide();
+                    _viewManager.Hide<T>();
                     break;
                 case GUIElementType.Popup:
                     _popupManager.Hide<T>();

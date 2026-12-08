@@ -156,7 +156,7 @@ namespace Konzit.GameSystem.Tests
         }
 
         [UnityTest]
-        public IEnumerator HideFromShowCallbackPreventsActivation()
+        public IEnumerator HideFromShowCallbackClosesViewWithoutOnShown()
         {
             var a = CacheView<TrackedView>();
             a.Showing = _views.Hide;

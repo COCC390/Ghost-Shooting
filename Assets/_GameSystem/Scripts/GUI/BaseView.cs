@@ -6,13 +6,13 @@ namespace Konzit.GameSystem
     {
     }
 
-    //public abstract class BaseViewWithModel<T> : BaseView where T : SharedModel
-    //{
-    //    [SerializeField] protected SOEventWithSharedModel _sharedModelSO;
-    //    protected T _model;
-    //    public override void Initialize()
-    //    {
-    //        _model = _sharedModelSO.Get<T>();
-    //    }
-    //}
+    public abstract class BaseViewWithData<T> : BaseView
+    {
+        protected T value;
+
+        public virtual void BindData(T value)
+        {
+            this.value = value;
+        }
+    }
 }

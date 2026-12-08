@@ -16,6 +16,7 @@ namespace Konzit.GameSystem
     public abstract class BasePopupWithData<T> : BasePopup
     {
         protected T value;
+
         public virtual void BindData(T value)
         {
             this.value = value; 

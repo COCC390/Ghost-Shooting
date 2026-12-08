@@ -14,6 +14,7 @@ namespace Konzit.GameSystem
 
             foreach (var element in _gUIElements)
             {
+                if(element == null) continue;
                 if (element.GetType() == type)
                     return element;
             }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -9,7 +10,12 @@ namespace Konzit.GameSystem
 
         protected virtual IEnumerator ShowInternal(BaseGUIElement guiElement)
         {
-            return TransitionInternal(guiElement, true);
+            return ShowInternal(guiElement, null);
+        }
+
+        protected virtual IEnumerator ShowInternal(BaseGUIElement guiElement, Action bindData)
+        {
+            return TransitionInternal(guiElement, true, bindData);
         }
 
         protected virtual IEnumerator HideInternal(BaseGUIElement guiElement)
@@ -17,7 +23,25 @@ namespace Konzit.GameSystem
             return TransitionInternal(guiElement, false);
         }
 
-        private IEnumerator TransitionInternal(BaseGUIElement guiElement, bool showing)
+        protected T InstantiateInactive<T>(T template) where T : BaseGUIElement
+        {
+            // The clone stays inactive until the manager has registered it and can handle its callbacks.
+            var staging = new GameObject("GUI Clone Staging");
+            staging.SetActive(false);
+            try
+            {
+                var instance = Instantiate(template, staging.transform, false);
+                instance.gameObject.SetActive(false);
+                instance.transform.SetParent(transform, false);
+                return instance;
+            }
+            finally
+            {
+                Destroy(staging);
+            }
+        }
+
+        private IEnumerator TransitionInternal(BaseGUIElement guiElement, bool showing, Action bindData = null)
         {
             if (guiElement == null || !guiElement.TryBeginTransition(showing, out var version))
                 yield break;
@@ -26,15 +50,22 @@ namespace Konzit.GameSystem
             OnTransitionStarted(guiElement, showing);
             if (!guiElement.IsCurrentTransition(version)) yield break;
 
-            if (showing) guiElement.OnShow();
-            else guiElement.OnHide();
-            if (!guiElement.IsCurrentTransition(version)) yield break;
-
-            if (showing) guiElement.gameObject.SetActive(true);
+            if (showing)
+            {
+                guiElement.gameObject.SetActive(true);
+                if (!guiElement.IsCurrentTransition(version)) yield break;
+                bindData?.Invoke();
+                if (!guiElement.IsCurrentTransition(version)) yield break;
+                guiElement.OnShow();
+            }
+            else
+            {
+                guiElement.OnHide();
+            }
             if (!guiElement.IsCurrentTransition(version)) yield break;
 
             var animation = showing ? guiElement.ShowAnimation : guiElement.HideAnimation;
-            if (animation != null)
+            if (animation != null && (showing || guiElement.gameObject.activeInHierarchy))
             {
                 guiElement.PlayTransitionAnimation(animation);
                 yield return new WaitUntil(() => !guiElement.IsCurrentTransition(version)
